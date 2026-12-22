@@ -1,3 +1,4 @@
+import json
 import time
 
 import pytest
@@ -43,6 +44,32 @@ def test_notify_image(client: TestClient, fake_works: FakeWorks) -> None:
     assert name == "image"
     assert args[2] == b"\x89PNG"
     assert args[3] == "sample.png"
+
+
+def test_notify_flex(client: TestClient, fake_works: FakeWorks) -> None:
+    contents = {"type": "bubble", "body": {"type": "box", "contents": []}}
+    res = client.post(
+        "/api/notify",
+        headers=TOKEN,
+        data={"flexMessage": json.dumps({"altText": "hi", "contents": contents})},
+    )
+    assert res.status_code == 200, res.text
+    name, args = fake_works.calls[0]
+    assert name == "flex"
+    assert args[1].alt_text == "hi"
+    assert args[1].contents == contents
+
+
+def test_notify_rejects_malformed_flex(
+    client: TestClient, fake_works: FakeWorks
+) -> None:
+    res = client.post(
+        "/api/notify",
+        headers=TOKEN,
+        data={"message": "hi", "flexMessage": "{}"},
+    )
+    assert res.status_code == 400
+    assert fake_works.calls == []
 
 
 def test_notify_requires_bearer(client: TestClient) -> None:

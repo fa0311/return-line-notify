@@ -48,6 +48,8 @@ docker run -d -p 3333:3333 -e WORKS_ID="admin@example" -e PASSWORD="password" gh
 ![1744545368191](image/README/1744545368191.png)!
 
 ```python
+import json
+
 import requests
 
 API_URI = "http://127.0.0.1:3333/api/notify"
@@ -58,10 +60,17 @@ requests.post(API_URI, headers=headers, data=data)
 
 The bearer token is `<channel_no>:<channel_type>`. Send `/notify` in a LINE WORKS talk room to get its token.
 
+A [Flex Message](https://developers.line.biz/en/docs/messaging-api/using-flex-messages/) is sent as JSON in the `flexMessage` field:
+
+```python
+flex = {"altText": "test", "contents": {"type": "bubble", "body": {"type": "box", "layout": "vertical", "contents": [{"type": "text", "text": "test"}]}}}
+requests.post(API_URI, headers=headers, data={"flexMessage": json.dumps(flex)})
+```
+
 | Status | Meaning                                                        |
 | ------ | -------------------------------------------------------------- |
 | `200`  | Sent                                                           |
-| `400`  | Missing or malformed bearer token                              |
+| `400`  | Missing or malformed bearer token, or malformed `flexMessage`  |
 | `415`  | Body must be `application/x-www-form-urlencoded` or `multipart/form-data` |
 | `502`  | LINE WORKS rejected the request (the session is re-verified in the background) |
 | `503`  | Not logged in to LINE WORKS yet                                |
@@ -71,7 +80,7 @@ The bearer token is `<channel_no>:<channel_type>`. Send `/notify` in a LINE WORK
 
 | Path                  | Description                                                                       |
 | --------------------- | --------------------------------------------------------------------------------- |
-| `POST /api/notify`    | Send a text / sticker / image message                                             |
+| `POST /api/notify`    | Send a text / sticker / image / Flex message                                      |
 | `POST /api/reconnect` | Close the MQTT connection and log in again                                        |
 | `GET /health`         | `200` while the MQTT connection is established, otherwise `503` with details      |
 | `GET /metrics`        | Prometheus metrics (`line_notify_connected`, `line_notify_reconnects_total`, ...) |
