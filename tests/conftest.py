@@ -50,6 +50,9 @@ class FakeWorks:
     ) -> dict[str, str]:
         return self._record("image", to, channel_type, data, name)
 
+    def send_flex_message(self, to: int, flex_content: Any) -> dict[str, str]:
+        return self._record("flex", to, flex_content)
+
     def ensure_login(self) -> bool:
         return self.relogin_result
 

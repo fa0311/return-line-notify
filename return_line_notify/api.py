@@ -4,6 +4,8 @@ import socket
 import urllib3.exceptions
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request
 from line_works.client import ChannelType, LineWorks, Sticker
+from line_works.openapi.talk.models.flex_content import FlexContent
+from pydantic import ValidationError
 from requests.exceptions import Timeout
 from starlette.datastructures import UploadFile
 
@@ -35,6 +37,13 @@ def parse_token(token: str) -> tuple[int, int]:
     return to, channel_type
 
 
+def parse_flex(flex_message: str) -> FlexContent:
+    try:
+        return FlexContent.model_validate_json(flex_message)
+    except ValidationError as e:
+        raise HTTPException(status_code=400, detail=f"Invalid flexMessage: {e}")
+
+
 @api.post("/notify")
 async def notify(
     request: Request,
@@ -59,6 +68,8 @@ async def notify(
     sticker_id = form.get("stickerId")
     sticker_package_id = form.get("stickerPackageId")
     image_file = form.get("imageFile")
+    flex_message = form.get("flexMessage")
+    flex = parse_flex(flex_message) if isinstance(flex_message, str) else None
 
     try:
         if isinstance(message, str):
@@ -89,6 +100,10 @@ async def notify(
                         to, ChannelType(channel_type), image_bytes, file_name
                     )
                 )
+
+        if flex is not None:
+            with SendMessageMetrics(to, "flex"):
+                await service.call(lambda w: w.send_flex_message(to, flex))
     except ServiceNotReady as e:
         raise HTTPException(
             status_code=503, detail=f"LINE WORKS client is not ready: {e}"
